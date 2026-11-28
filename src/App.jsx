@@ -732,7 +732,6 @@ export default function App() {
     }
   }
 
-  const [updateInfo, setUpdateInfo] = useState(null);
   const [downloadingUpdate, setDownloadingUpdate] = useState(false);
 
   async function checkForUpdates() {

@@ -641,73 +641,120 @@ ipcMain.handle('download-and-install-update', async (event, downloadUrl, fileNam
 // === АВТООБНОВЛЕНИЕ ЧЕРЕЗ GITHUB RELEASES ===
 const { net, shell } = require('electron');
 
-function checkForUpdates() {
+// Синхронная проверка обновлений (возвращает объект с информацией)
+ipcMain.handle('check-for-updates', async () => {
     const currentVersion = app.getVersion();
     const repoOwner = 'konovalovmy';
     const repoName = 'chatmax-desktop';
     
     console.log(`[Обновление] Текущая версия: ${currentVersion}`);
     
-    const request = net.request({
-        method: 'GET',
-        url: `https://api.github.com/repos/${repoOwner}/${repoName}/releases/latest`
-    });
-    
-    request.on('response', (response) => {
-        let data = '';
-        
-        response.on('data', (chunk) => {
-            data += chunk;
-        });
-        
-        response.on('end', () => {
-            try {
-                const release = JSON.parse(data);
-                const latestVersion = release.tag_name.replace('v', '');
-                
-                console.log(`[Обновление] Последняя версия: ${latestVersion}`);
-                
-                if (compareVersions(latestVersion, currentVersion) > 0) {
-                    const exeAsset = release.assets.find(a => a.name.endsWith('.exe') && !a.name.includes('blockmap'));
-                    
-                    if (exeAsset) {
-                        if (mainWindow && !mainWindow.isDestroyed()) {
-                            mainWindow.webContents.send('update-available', {
-                                currentVersion,
-                                latestVersion,
-                                downloadUrl: exeAsset.browser_download_url,
-                                releaseNotes: release.body || 'Нет описания изменений',
-                                releaseName: release.name
-                            });
-                        }
-                    }
-                } else {
-                    if (mainWindow && !mainWindow.isDestroyed()) {
-                        mainWindow.webContents.send('update-not-available', { currentVersion });
-                    }
-                }
-            } catch (error) {
-                console.error('[Обновление] Ошибка:', error);
-                if (mainWindow && !mainWindow.isDestroyed()) {
-                    mainWindow.webContents.send('update-error', { error: error.message });
-                }
+    return new Promise((resolve) => {
+        const request = net.request({
+            method: 'GET',
+            url: `https://api.github.com/repos/${repoOwner}/${repoName}/releases/latest`,
+            headers: {
+                'User-Agent': 'ChatMax'
             }
         });
+        
+        let data = '';
+        
+        request.on('response', (response) => {
+            response.on('data', (chunk) => {
+                data += chunk;
+            });
+            
+            response.on('end', () => {
+                try {
+                    const release = JSON.parse(data);
+                    const latestVersion = release.tag_name.replace('v', '');
+                    
+                    console.log(`[Обновление] Последняя версия: ${latestVersion}`);
+                    
+                    if (compareVersions(latestVersion, currentVersion) > 0) {
+                        // Находим .exe файл
+                        const exeAsset = release.assets.find(a => 
+                            a.name.endsWith('.exe') && !a.name.includes('blockmap')
+                        );
+                        
+                        if (exeAsset) {
+                            resolve({
+                                success: true,
+                                hasUpdate: true,
+                                currentVersion,
+                                latestVersion,
+                                releaseNotes: release.body || 'Нет описания изменений',
+                                downloadUrl: exeAsset.browser_download_url,
+                                fileName: exeAsset.name
+                            });
+                        } else {
+                            resolve({
+                                success: true,
+                                hasUpdate: false,
+                                currentVersion,
+                                error: 'Файл обновления не найден'
+                            });
+                        }
+                    } else {
+                        resolve({
+                            success: true,
+                            hasUpdate: false,
+                            currentVersion
+                        });
+                    }
+                } catch (error) {
+                    console.error('[Обновление] Ошибка парсинга:', error);
+                    resolve({
+                        success: false,
+                        hasUpdate: false,
+                        currentVersion,
+                        error: error.message
+                    });
+                }
+            });
+        });
+        
+        request.on('error', (error) => {
+            console.error('[Обновление] Ошибка запроса:', error);
+            resolve({
+                success: false,
+                hasUpdate: false,
+                currentVersion,
+                error: error.message
+            });
+        });
+        
+        request.end();
     });
-    
-    request.on('error', (error) => {
-        console.error('[Обновление] Ошибка запроса:', error);
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('update-error', { error: error.message });
-        }
-    });
-    
-    request.end();
-}
+});
 
+// Скачивание и запуск установщика
+ipcMain.handle('download-and-install-update', async (event, downloadUrl, fileName) => {
+    try {
+        console.log(`[Обновление] Скачиваем: ${downloadUrl}`);
+        
+        // Открываем ссылку в браузере для скачивания
+        shell.openExternal(downloadUrl);
+        
+        return {
+            success: true,
+            message: 'Загрузка началась в браузере'
+        };
+    } catch (error) {
+        console.error('[Обновление] Ошибка скачивания:', error);
+        return {
+            success: false,
+            error: error.message
+        };
+    }
+});
+
+// Сравнение версий
 function compareVersions(v1, v2) {
     const parts1 = v1.split('.').map(Number);
     const parts2 = v2.split('.').map(Number);
+    
     for (let i = 0; i < 3; i++) {
         const a = parts1[i] || 0;
         const b = parts2[i] || 0;
@@ -716,16 +763,6 @@ function compareVersions(v1, v2) {
     }
     return 0;
 }
-
-ipcMain.handle('check-for-updates', () => {
-    checkForUpdates();
-    return { success: true, message: 'Проверка запущена' };
-});
-
-ipcMain.handle('download-update', (event, downloadUrl) => {
-    shell.openExternal(downloadUrl);
-    return { success: true };
-});
 
 
 });

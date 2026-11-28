@@ -31,10 +31,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Экспорт
     exportChatMarkdown: (chat) => ipcRenderer.invoke('export-chat-markdown', chat),
     
-    // API запросы (ОБЫЧНЫЙ — для генерации названия и vision)
+    // API запросы
     sendLLMRequest: (url, options) => ipcRenderer.invoke('send-llm-request', url, options),
-    
-    // API запросы (СТРИМ — для обычных чатов)
     sendLLMStreamRequest: (url, options) => ipcRenderer.invoke('send-llm-stream-request', url, options),
     onLLMStreamToken: (callback) => {
         const listener = (event, data) => callback(data);
@@ -48,28 +46,24 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
     
     // Тест подключения
-    testModelConnection: (url, apiKey) => ipcRenderer.invoke('test-model-connection', url, apiKey)
-	
-	    // Проверка обновлений
+    testModelConnection: (url, apiKey) => ipcRenderer.invoke('test-model-connection', url, apiKey),
+    
+    // === АВТООБНОВЛЕНИЕ ===
     checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
-    downloadAndInstallUpdate: (url, fileName) => ipcRenderer.invoke('download-and-install-update', url, fileName)
-	
-	// Автообновление
-	checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
-	downloadUpdate: (url) => ipcRenderer.invoke('download-update', url),
-	onUpdateAvailable: (callback) => {
-		const listener = (event, data) => callback(data);
-		ipcRenderer.on('update-available', listener);
-		return () => ipcRenderer.removeListener('update-available', listener);
-	},
-	onUpdateNotAvailable: (callback) => {
-		const listener = (event, data) => callback(data);
-		ipcRenderer.on('update-not-available', listener);
-		return () => ipcRenderer.removeListener('update-not-available', listener);
-	},
-	onUpdateError: (callback) => {
-		const listener = (event, data) => callback(data);
-		ipcRenderer.on('update-error', listener);
-		return () => ipcRenderer.removeListener('update-error', listener);
-	},
+    downloadAndInstallUpdate: (url, fileName) => ipcRenderer.invoke('download-and-install-update', url, fileName),
+    onUpdateAvailable: (callback) => {
+        const listener = (event, data) => callback(data);
+        ipcRenderer.on('update-available', listener);
+        return () => ipcRenderer.removeListener('update-available', listener);
+    },
+    onUpdateNotAvailable: (callback) => {
+        const listener = (event, data) => callback(data);
+        ipcRenderer.on('update-not-available', listener);
+        return () => ipcRenderer.removeListener('update-not-available', listener);
+    },
+    onUpdateError: (callback) => {
+        const listener = (event, data) => callback(data);
+        ipcRenderer.on('update-error', listener);
+        return () => ipcRenderer.removeListener('update-error', listener);
+    },
 });
