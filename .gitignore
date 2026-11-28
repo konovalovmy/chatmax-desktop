@@ -1,0 +1,33 @@
+# Зависимости
+node_modules/
+
+# Сборка
+dist/
+release/
+
+# Electron
+*.exe
+*.blockmap
+*.yml
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Логи
+*.log
+
+# Переменные окружения
+.env
+.env.local
+
+# Кэш
+.cache/
