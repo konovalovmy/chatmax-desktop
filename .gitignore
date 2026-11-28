@@ -31,3 +31,27 @@ Thumbs.db
 
 # Кэш
 .cache/
+
+# Модели (большие файлы)
+models/
+*.gguf
+
+# Сборка
+release/
+dist/
+
+# Зависимости
+node_modules/
+
+# Electron
+*.exe
+*.blockmap
+*.yml
+
+# OS
+Thumbs.db
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
