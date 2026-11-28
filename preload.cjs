@@ -53,4 +53,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
 	    // Проверка обновлений
     checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
     downloadAndInstallUpdate: (url, fileName) => ipcRenderer.invoke('download-and-install-update', url, fileName)
+	
+	// Автообновление
+	checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
+	downloadUpdate: (url) => ipcRenderer.invoke('download-update', url),
+	onUpdateAvailable: (callback) => {
+		const listener = (event, data) => callback(data);
+		ipcRenderer.on('update-available', listener);
+		return () => ipcRenderer.removeListener('update-available', listener);
+	},
+	onUpdateNotAvailable: (callback) => {
+		const listener = (event, data) => callback(data);
+		ipcRenderer.on('update-not-available', listener);
+		return () => ipcRenderer.removeListener('update-not-available', listener);
+	},
+	onUpdateError: (callback) => {
+		const listener = (event, data) => callback(data);
+		ipcRenderer.on('update-error', listener);
+		return () => ipcRenderer.removeListener('update-error', listener);
+	},
 });

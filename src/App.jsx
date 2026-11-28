@@ -56,6 +56,9 @@ export default function App() {
 
   const [newModel, setNewModel] = useState({ name: '', modelName: '', provider: 'openai', baseUrl: 'https://api.openai.com/v1', apiKey: '' });
   const [newExpert, setNewExpert] = useState({ name: '', systemPrompt: '' });
+  
+  const [updateInfo, setUpdateInfo] = useState(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const [settings, setSettings] = useState({
     temperature: 0.7,
@@ -105,12 +108,16 @@ export default function App() {
   useEffect(() => {
     loadInitialData();
 
-    const unsubscribeStatus = window.electronAPI.onServerStatusChanged((data) => {
-      setServerRunning(data.running);
-      if (!data.running) {
-        setSelectedLocalModel(null);
-        showToast(`⚠️ ${data.reason}`, 'error', 6000);
-      }
+    const unsubscribeUpdateAvailable = window.electronAPI.onUpdateAvailable((data) => {
+        setUpdateInfo(data);
+    });
+
+    const unsubscribeUpdateNotAvailable = window.electronAPI.onUpdateNotAvailable((data) => {
+        showToast(`✅ У вас последняя версия (${data.currentVersion})`, 'success');
+    });
+
+    const unsubscribeUpdateError = window.electronAPI.onUpdateError((data) => {
+        showToast(`❌ Ошибка проверки обновлений: ${data.error}`, 'error');
     });
 
     const unsubscribeToken = window.electronAPI.onLLMStreamToken((data) => {
@@ -124,9 +131,12 @@ export default function App() {
     });
 
     return () => {
-      if (unsubscribeStatus) unsubscribeStatus();
-      if (unsubscribeToken) unsubscribeToken();
-      if (unsubscribeEnd) unsubscribeEnd();
+        if (unsubscribeStatus) unsubscribeStatus();
+        if (unsubscribeToken) unsubscribeToken();
+        if (unsubscribeEnd) unsubscribeEnd();
+        if (unsubscribeUpdateAvailable) unsubscribeUpdateAvailable();
+        if (unsubscribeUpdateNotAvailable) unsubscribeUpdateNotAvailable();
+        if (unsubscribeUpdateError) unsubscribeUpdateError();
     };
   }, []);
 
@@ -1848,6 +1858,52 @@ export default function App() {
           </div>
         </div>
       )}
+      
+     {/* МОДАЛКА: ОБНОВЛЕНИЕ ДОСТУПНО */}
+      {updateInfo && (
+          <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
+              <div style={{ backgroundColor: '#1f2937', borderRadius: '0.5rem', padding: '1.5rem', width: '100%', maxWidth: '500px', border: '1px solid #374151' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                      <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', margin: 0, color: '#60a5fa' }}>🔄 Доступно обновление!</h3>
+                      <button onClick={() => setUpdateInfo(null)} style={{ color: '#9ca3af', fontSize: '1.5rem', background: 'none', border: 'none' }}>×</button>
+                  </div>
+                  
+                  <div style={{ marginBottom: '1rem' }}>
+                      <p style={{ fontSize: '0.875rem', color: '#9ca3af', marginBottom: '0.5rem' }}>
+                          Текущая версия: <span style={{ color: '#f3f4f6' }}>{updateInfo.currentVersion}</span>
+                      </p>
+                      <p style={{ fontSize: '0.875rem', color: '#9ca3af', marginBottom: '1rem' }}>
+                          Новая версия: <span style={{ color: '#10b981', fontWeight: 'bold' }}>{updateInfo.latestVersion}</span>
+                      </p>
+                      
+                      {updateInfo.releaseNotes && (
+                          <div style={{ backgroundColor: '#374151', padding: '0.75rem', borderRadius: '0.375rem', marginBottom: '1rem', maxHeight: '200px', overflowY: 'auto' }}>
+                              <p style={{ fontSize: '0.75rem', color: '#6b7280', marginBottom: '0.5rem' }}>Что нового:</p>
+                              <pre style={{ fontSize: '0.8rem', color: '#e5e7eb', whiteSpace: 'pre-wrap', margin: 0, fontFamily: 'inherit' }}>
+                                  {updateInfo.releaseNotes}
+                              </pre>
+                          </div>
+                      )}
+                  </div>
+                  
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      <button onClick={handleDownloadUpdate} style={{ 
+                          flex: 1, backgroundColor: '#059669', color: 'white', padding: '0.75rem', 
+                          borderRadius: '0.375rem', border: 'none', fontWeight: '500', cursor: 'pointer' 
+                      }}>
+                          📥 Скачать и установить
+                      </button>
+                      <button onClick={() => setUpdateInfo(null)} style={{ 
+                          backgroundColor: '#374151', color: '#e5e7eb', padding: '0.75rem', 
+                          borderRadius: '0.375rem', border: '1px solid #4b5563', cursor: 'pointer' 
+                      }}>
+                          Позже
+                      </button>
+                  </div>
+              </div>
+          </div>
+      )}
+     
     </div>
   );
 }

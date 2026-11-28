@@ -638,4 +638,94 @@ ipcMain.handle('download-and-install-update', async (event, downloadUrl, fileNam
         return { success: false, error: error.message };
     }
 });
+// === АВТООБНОВЛЕНИЕ ЧЕРЕЗ GITHUB RELEASES ===
+const { net, shell } = require('electron');
+
+function checkForUpdates() {
+    const currentVersion = app.getVersion();
+    const repoOwner = 'konovalovmy';
+    const repoName = 'chatmax-desktop';
+    
+    console.log(`[Обновление] Текущая версия: ${currentVersion}`);
+    
+    const request = net.request({
+        method: 'GET',
+        url: `https://api.github.com/repos/${repoOwner}/${repoName}/releases/latest`
+    });
+    
+    request.on('response', (response) => {
+        let data = '';
+        
+        response.on('data', (chunk) => {
+            data += chunk;
+        });
+        
+        response.on('end', () => {
+            try {
+                const release = JSON.parse(data);
+                const latestVersion = release.tag_name.replace('v', '');
+                
+                console.log(`[Обновление] Последняя версия: ${latestVersion}`);
+                
+                if (compareVersions(latestVersion, currentVersion) > 0) {
+                    const exeAsset = release.assets.find(a => a.name.endsWith('.exe') && !a.name.includes('blockmap'));
+                    
+                    if (exeAsset) {
+                        if (mainWindow && !mainWindow.isDestroyed()) {
+                            mainWindow.webContents.send('update-available', {
+                                currentVersion,
+                                latestVersion,
+                                downloadUrl: exeAsset.browser_download_url,
+                                releaseNotes: release.body || 'Нет описания изменений',
+                                releaseName: release.name
+                            });
+                        }
+                    }
+                } else {
+                    if (mainWindow && !mainWindow.isDestroyed()) {
+                        mainWindow.webContents.send('update-not-available', { currentVersion });
+                    }
+                }
+            } catch (error) {
+                console.error('[Обновление] Ошибка:', error);
+                if (mainWindow && !mainWindow.isDestroyed()) {
+                    mainWindow.webContents.send('update-error', { error: error.message });
+                }
+            }
+        });
+    });
+    
+    request.on('error', (error) => {
+        console.error('[Обновление] Ошибка запроса:', error);
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('update-error', { error: error.message });
+        }
+    });
+    
+    request.end();
+}
+
+function compareVersions(v1, v2) {
+    const parts1 = v1.split('.').map(Number);
+    const parts2 = v2.split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+        const a = parts1[i] || 0;
+        const b = parts2[i] || 0;
+        if (a > b) return 1;
+        if (a < b) return -1;
+    }
+    return 0;
+}
+
+ipcMain.handle('check-for-updates', () => {
+    checkForUpdates();
+    return { success: true, message: 'Проверка запущена' };
+});
+
+ipcMain.handle('download-update', (event, downloadUrl) => {
+    shell.openExternal(downloadUrl);
+    return { success: true };
+});
+
+
 });
